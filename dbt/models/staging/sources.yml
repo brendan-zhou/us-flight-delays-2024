@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: flight_delays
+    database: de-zoomcamp-brendan-26
+    schema: flight_delays
+    tables:
+      - name: flights_partitioned
+        description: "All 2024 US domestic flights from BTS, partitioned by FlightDate, clustered by carrier and origin"

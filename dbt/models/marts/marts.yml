@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: mart_daily_flights
+    description: "Daily flight counts and delay rates for all of 2024"
+    columns:
+      - name: FlightDate
+        tests:
+          - unique
+          - not_null
+  - name: mart_sfo_monthly
+    description: "Monthly SFO departure performance and delay causes"
+    columns:
+      - name: Month
+        tests:
+          - unique
+          - not_null
+  - name: mart_carrier_monthly
+    description: "Monthly delay performance by carrier"
+    columns:
+      - name: Month
+        tests:
+          - not_null
+      - name: Reporting_Airline
+        tests:
+          - not_null

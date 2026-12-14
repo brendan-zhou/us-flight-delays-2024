@@ -1,0 +1,72 @@
+id: 10_flight_delays_gcp
+namespace: zoomcamp
+description: |
+  US flight delays (BTS On-Time Performance) — one month at a time.
+  Download the month's BTS zip, extract the CSV, upload zip + CSV to the
+  flight data lake in GCS, then load that month into BigQuery as a
+  month-specific table. Run once per month (Jan-Dec 2024) to build the
+  full year; dbt then transforms the combined data into the marts.
+inputs:
+  - id: year
+    type: INT
+    defaults: 2024
+  - id: month
+    type: SELECT
+    displayName: Month (not zero-padded, per BTS)
+    values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    defaults: 1
+variables:
+  file_base: "flights_{{inputs.year}}_{{inputs.month}}"
+  zip_file: "{{vars.file_base}}.zip"
+  csv_file: "{{vars.file_base}}.csv"
+  bts_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{{inputs.year}}_{{inputs.month}}.zip"
+  gcs_zip: "gs://de-zoomcamp-brendan-26-flight-lake/raw/{{vars.zip_file}}"
+  gcs_csv: "gs://de-zoomcamp-brendan-26-flight-lake/csv/{{vars.csv_file}}"
+  bq_table: "de-zoomcamp-brendan-26.flight_delays.flights_{{inputs.year}}_{{inputs.month}}"
+  data: "{{outputs.download_extract.outputFiles[vars.csv_file]}}"
+  zip_data: "{{outputs.download_extract.outputFiles[vars.zip_file]}}"
+tasks:
+  - id: set_label
+    type: io.kestra.plugin.core.execution.Labels
+    labels:
+      file: "{{render(vars.file_base)}}"
+      year: "{{inputs.year}}"
+      month: "{{inputs.month}}"
+  - id: download_extract
+    type: io.kestra.plugin.scripts.shell.Commands
+    outputFiles:
+      - "*.zip"
+      - "*.csv"
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    commands:
+      - curl -L --retry 5 --retry-delay 10 --retry-all-errors -o {{render(vars.zip_file)}} "{{render(vars.bts_url)}}"
+      - unzip -o {{render(vars.zip_file)}} "*.csv"
+      - mv On_Time_*.csv {{render(vars.csv_file)}}
+  - id: upload_zip_to_gcs
+    type: io.kestra.plugin.gcp.gcs.Upload
+    from: "{{render(vars.zip_data)}}"
+    to: "{{render(vars.gcs_zip)}}"
+  - id: upload_csv_to_gcs
+    type: io.kestra.plugin.gcp.gcs.Upload
+    from: "{{render(vars.data)}}"
+    to: "{{render(vars.gcs_csv)}}"
+  - id: bq_load_month
+    type: io.kestra.plugin.gcp.bigquery.Query
+    sql: |
+      LOAD DATA OVERWRITE `{{render(vars.bq_table)}}`
+      FROM FILES (
+        format = 'CSV',
+        uris = ['{{render(vars.gcs_csv)}}'],
+        skip_leading_rows = 1
+      );
+  - id: purge_files
+    type: io.kestra.plugin.core.storage.PurgeCurrentExecutionFiles
+    description: To avoid cluttering your storage, we will remove the downloaded files
+pluginDefaults:
+  - type: io.kestra.plugin.gcp
+    values:
+      serviceAccount: "{{secret('GCP_CREDS')}}"
+      projectId: "de-zoomcamp-brendan-26"
+      location: "us-central1"
+      bucket: "de-zoomcamp-brendan-26-flight-lake"

@@ -1,0 +1,12 @@
+.DS_Store
+data/
+dbt/.user.yml
+dbt/logs/
+dbt/profiles.yml
+dbt/target/
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+*.tfplan
+gcp-key.json
+*-key.json
