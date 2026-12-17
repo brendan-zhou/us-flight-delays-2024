@@ -17,14 +17,14 @@ inputs:
     defaults: 1
 variables:
   file_base: "flights_{{inputs.year}}_{{inputs.month}}"
-  zip_file: "{{vars.file_base}}.zip"
-  csv_file: "{{vars.file_base}}.csv"
+  zip_file: "flights_{{inputs.year}}_{{inputs.month}}.zip"
+  csv_file: "flights_{{inputs.year}}_{{inputs.month}}.csv"
   bts_url: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{{inputs.year}}_{{inputs.month}}.zip"
-  gcs_zip: "gs://de-zoomcamp-brendan-26-flight-lake/raw/{{vars.zip_file}}"
-  gcs_csv: "gs://de-zoomcamp-brendan-26-flight-lake/csv/{{vars.csv_file}}"
+  gcs_zip: "gs://de-zoomcamp-brendan-26-flight-lake/raw/flights_{{inputs.year}}_{{inputs.month}}.zip"
+  gcs_csv: "gs://de-zoomcamp-brendan-26-flight-lake/csv/flights_{{inputs.year}}_{{inputs.month}}.csv"
   bq_table: "de-zoomcamp-brendan-26.flight_delays.flights_{{inputs.year}}_{{inputs.month}}"
-  data: "{{outputs.download_extract.outputFiles[vars.csv_file]}}"
-  zip_data: "{{outputs.download_extract.outputFiles[vars.zip_file]}}"
+  data: "{{outputs.download_extract.outputFiles[render(vars.csv_file)]}}"
+  zip_data: "{{outputs.download_extract.outputFiles[render(vars.zip_file)]}}"
 tasks:
   - id: set_label
     type: io.kestra.plugin.core.execution.Labels
@@ -41,8 +41,7 @@ tasks:
       type: io.kestra.plugin.core.runner.Process
     commands:
       - curl -L --retry 5 --retry-delay 10 --retry-all-errors -o {{render(vars.zip_file)}} "{{render(vars.bts_url)}}"
-      - unzip -o {{render(vars.zip_file)}} "*.csv"
-      - mv On_Time_*.csv {{render(vars.csv_file)}}
+      - python3 -c "import shutil, zipfile; z=zipfile.ZipFile('{{render(vars.zip_file)}}'); name=[n for n in z.namelist() if n.lower().endswith('.csv')][0]; shutil.copyfileobj(z.open(name), open('{{render(vars.csv_file)}}', 'wb'))"
   - id: upload_zip_to_gcs
     type: io.kestra.plugin.gcp.gcs.Upload
     from: "{{render(vars.zip_data)}}"

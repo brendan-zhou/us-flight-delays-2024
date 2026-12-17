@@ -112,14 +112,14 @@ table can then be loaded from those CSVs as shown below.
 
 ### Kestra verification status
 
-The flow was imported and saved in Kestra on December 10, 2026. Its first test
-run stopped at `download_extract` because BTS TranStats repeatedly reset the
-HTTPS connection; all five curl retries failed, and the same URL also failed
-from outside Kestra. The URL and flow configuration were checked, but the
-downstream Kestra upload and BigQuery tasks still need a successful rerun
-when the source is reachable again. The warehouse, dbt models, tests, and
-dashboard described here were built and verified from the previously loaded
-2024 CSVs.
+The flow completed a successful end-to-end January 2024 run on
+December 16, 2026, after BTS TranStats recovered from an outage that had
+blocked earlier tests. All six tasks succeeded: execution labeling,
+download and extraction, ZIP upload, CSV upload, BigQuery month-table load,
+and execution-file purge. The verified outputs were
+`raw/flights_2024_1.zip` (27,573,265 bytes),
+`csv/flights_2024_1.csv` (246,830,488 bytes), and
+`flight_delays.flights_2024_1` with 547,271 rows.
 
 ## Data warehouse
 
@@ -325,7 +325,5 @@ described in the Dashboard section.
   record of every flight in US airspace.
 - The carrier dashboard tile averages monthly percentages without weighting
   by monthly flight volume.
-- The Kestra flow still needs a successful end-to-end rerun after the
-  December 10, 2026 BTS connection failures.
 - Project and bucket names are explicit in the flow, warehouse SQL, and dbt
   source, so they must be changed when reproducing the project elsewhere.
